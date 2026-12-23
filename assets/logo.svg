@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="160" height="160">
+  <defs>
+    <linearGradient id="rustGear" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FB923C"/>
+      <stop offset="52%" stop-color="#EA580C"/>
+      <stop offset="100%" stop-color="#C2410C"/>
+    </linearGradient>
+    <linearGradient id="keyActive" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#BAE6FD"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+    <linearGradient id="keyHeld" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#475569"/>
+      <stop offset="100%" stop-color="#293548"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Recessed Center Hub -->
+  <circle cx="128" cy="128" r="82" fill="#0D121E"/>
+
+  <!-- Signature Rust 24-Tooth Gear + 5 Inner Bolt Lugs -->
+  <g fill="url(#rustGear)">
+    <circle cx="128" cy="128" r="102" fill="none" stroke="url(#rustGear)" stroke-width="23"/>
+    <!-- 24 Sprocket Teeth -->
+    <g id="teeth" transform="translate(128,128)">
+      <rect x="-7" y="-122" width="14" height="16" rx="3"/>
+      <rect x="-7" y="-122" width="14" height="16" rx="3" transform="rotate(15)"/>
+      <rect x="-7" y="-122" width="14" height="16" rx="3" transform="rotate(30)"/>
+      <rect x="-7" y="-122" width="14" height="16" rx="3" transform="rotate(45)"/>
+      <rect x="-7" y="-122" width="14" height="16" rx="3" transform="rotate(60)"/>
+      <rect x="-7" y="-122" width="14" height="16" rx="3" transform="rotate(75)"/>
+      <rect x="-7" y="-122" width="14" height="16" rx="3" transform="rotate(90)"/>
+      <rect x="-7" y="-122" width="14" height="16" rx="3" transform="rotate(105)"/>
+      <rect x="-7" y="-122" width="14" height="16" rx="3" transform="rotate(120)"/>
+      <rect x="-7" y="-122" width="14" height="16" rx="3" transform="rotate(135)"/>
+      <rect x="-7" y="-122" width="14" height="16" rx="3" transform="rotate(150)"/>
+      <rect x="-7" y="-122" width="14" height="16" rx="3" transform="rotate(165)"/>
+      <rect x="-7" y="-122" width="14" height="16" rx="3" transform="rotate(180)"/>
+      <rect x="-7" y="-122" width="14" height="16" rx="3" transform="rotate(195)"/>
+      <rect x="-7" y="-122" width="14" height="16" rx="3" transform="rotate(210)"/>
+      <rect x="-7" y="-122" width="14" height="16" rx="3" transform="rotate(225)"/>
+      <rect x="-7" y="-122" width="14" height="16" rx="3" transform="rotate(240)"/>
+      <rect x="-7" y="-122" width="14" height="16" rx="3" transform="rotate(255)"/>
+      <rect x="-7" y="-122" width="14" height="16" rx="3" transform="rotate(270)"/>
+      <rect x="-7" y="-122" width="14" height="16" rx="3" transform="rotate(285)"/>
+      <rect x="-7" y="-122" width="14" height="16" rx="3" transform="rotate(300)"/>
+      <rect x="-7" y="-122" width="14" height="16" rx="3" transform="rotate(315)"/>
+      <rect x="-7" y="-122" width="14" height="16" rx="3" transform="rotate(330)"/>
+      <rect x="-7" y="-122" width="14" height="16" rx="3" transform="rotate(345)"/>
+    </g>
+    <!-- 5 Iconic Rust Inner Lugs -->
+    <g transform="translate(128,128)">
+      <g>
+        <rect x="-15" y="-92" width="30" height="26" rx="11"/>
+        <circle cx="0" cy="-77" r="6" fill="#0D121E"/>
+      </g>
+      <g transform="rotate(72)">
+        <rect x="-15" y="-92" width="30" height="26" rx="11"/>
+        <circle cx="0" cy="-77" r="6" fill="#0D121E"/>
+      </g>
+      <g transform="rotate(144)">
+        <rect x="-15" y="-92" width="30" height="26" rx="11"/>
+        <circle cx="0" cy="-77" r="6" fill="#0D121E"/>
+      </g>
+      <g transform="rotate(216)">
+        <rect x="-15" y="-92" width="30" height="26" rx="11"/>
+        <circle cx="0" cy="-77" r="6" fill="#0D121E"/>
+      </g>
+      <g transform="rotate(288)">
+        <rect x="-15" y="-92" width="30" height="26" rx="11"/>
+        <circle cx="0" cy="-77" r="6" fill="#0D121E"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- Center Dual Tactile Keycaps -->
+  <!-- Left Keycap (Held / Recessed) -->
+  <rect x="73" y="101" width="51" height="58" rx="10" fill="#1A2334" stroke="#475569" stroke-width="1.5"/>
+  <rect x="79" y="106" width="39" height="42" rx="7" fill="url(#keyHeld)"/>
+  <path d="M103 119 L93 127 L103 135" fill="none" stroke="#E2E8F0" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Right Keycap (Active Snappy Priority / Elevated Cyan) -->
+  <rect x="131" y="95" width="53" height="60" rx="10" fill="#0284C7" stroke="#7DD3FC" stroke-width="1.5"/>
+  <rect x="137" y="100" width="41" height="43" rx="7" fill="url(#keyActive)"/>
+  <path d="M153 113 L163 121.5 L153 130" fill="none" stroke="#0C182C" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

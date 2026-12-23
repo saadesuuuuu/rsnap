@@ -1,0 +1,7 @@
+/target
+**/*.rs.bk
+*.pdb
+rsnap_config.json
+snappytapy_config.json
+.DS_Store
+Thumbs.db

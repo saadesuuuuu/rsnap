@@ -1,0 +1,40 @@
+[package]
+name = "rsnap"
+version = "1.0.0"
+edition = "2021"
+authors = ["saa <137909298+saadesuuuuu@users.noreply.github.com>"]
+license = "MIT"
+description = "Fast, open-source SOCD / Snap Tap keyboard manager in Rust with multi-layout interactive visual keyboard and Windows system tray integration."
+repository = "https://github.com/saadesuuuuu/rsnap"
+readme = "README.md"
+keywords = ["socd", "snap-tap", "keyboard", "gaming", "rust"]
+categories = ["gui", "os::windows-apis", "games"]
+
+[dependencies]
+eframe = { version = "0.31.1", default-features = false, features = ["default_fonts", "glow"] }
+egui = { version = "0.31.1", default-features = false, features = ["default_fonts"] }
+kurbo = "0.13.2"
+parking_lot = "0.12"
+raw-window-handle = "0.6"
+rfd = { version = "0.15", default-features = false }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[target.'cfg(windows)'.dependencies.windows-sys]
+version = "0.101.0"
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
