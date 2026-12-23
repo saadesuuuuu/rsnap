@@ -1434,38 +1434,6 @@ impl RsnapApp {
                     }
                 });
 
-                // 1-Click Quick Add Preset Chips
-                ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing.x = 5.0;
-                    ui.label(
-                        RichText::new("Presets")
-                            .size(11.5)
-                            .strong()
-                            .color(tokens.text_muted),
-                    );
-                    let presets: &[(&str, KeyId, KeyId)] = &[
-                        ("A / D", 0x41, 0x44),
-                        ("W / S", 0x57, 0x53),
-                        ("Q / E", 0x51, 0x45),
-                        ("Left / Right", 0x25, 0x27),
-                        ("Up / Down", 0x26, 0x28),
-                        ("LShift / LCtrl", 0xA0, 0xA2),
-                        ("Z / C", 0x5A, 0x43),
-                        ("Num4 / Num6", 0x64, 0x66),
-                        ("MB4 / MB5", 0x05, 0x06),
-                    ];
-                    for &(label, k1, k2) in presets {
-                        if ui
-                            .small_button(label)
-                            .on_hover_text(format!("Add pair {}", label))
-                            .clicked()
-                        {
-                            self.cancel_binding();
-                            self.add_pair_internal(&ctx, k1, k2);
-                        }
-                    }
-                });
-
                 ui.separator();
 
                 let mut config_dirty = false;
@@ -1497,7 +1465,7 @@ impl RsnapApp {
                                 );
                                 ui.label(
                                     RichText::new(
-                                        "Click any two keys on the keyboard or choose a preset.",
+                                        "Click any two keys on the keyboard to create a pair.",
                                     )
                                     .size(12.0)
                                     .color(tokens.text_muted),
