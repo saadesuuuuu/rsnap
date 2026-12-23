@@ -16,6 +16,10 @@
 
 ---
 
+<p align="center">
+  <img src="assets/screenshot.png" alt="rsnap screenshot" width="100%" />
+</p>
+
 ## Features
 
 - Dark black and gray UI with smooth keycap and switch animations.
