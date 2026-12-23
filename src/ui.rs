@@ -150,7 +150,7 @@ impl RsnapApp {
                 self.persist_and_sync();
                 self.show_toast(
                     ctx,
-                    format!("Hotkey Master diubah ke [{}]", key_short_label(key)),
+                    format!("Hotkey set to {}", key_short_label(key)),
                 );
             }
             BindingTarget::ReplaceSlot {
@@ -172,7 +172,7 @@ impl RsnapApp {
                 self.gear_spin_target += 0.45;
                 self.show_toast(
                     ctx,
-                    format!("Tombol [{}] berhasil dipasang", key_short_label(key)),
+                    format!("Bound {}", key_short_label(key)),
                 );
             }
             BindingTarget::AppendToGroup { group_idx } => {
@@ -189,12 +189,12 @@ impl RsnapApp {
                 self.gear_spin_target += 0.45;
                 self.show_toast(
                     ctx,
-                    format!("Tombol [{}] ditambahkan ke grup", key_short_label(key)),
+                    format!("Added {}", key_short_label(key)),
                 );
             }
             BindingTarget::QuickPairFirstKey(first_key) => {
                 if first_key == key {
-                    self.show_toast(ctx, "Pemilihan pasangan dibatalkan (tombol sama).");
+                    self.show_toast(ctx, "Cancelled, same key");
                     return;
                 }
                 self.add_pair_internal(ctx, first_key, key);
@@ -229,7 +229,7 @@ impl RsnapApp {
         self.show_toast(
             ctx,
             format!(
-                "Pasangan rsnap baru: [{}] <-> [{}]",
+                "Paired {} / {}",
                 key_short_label(k1),
                 key_short_label(k2)
             ),
@@ -238,32 +238,32 @@ impl RsnapApp {
 
     fn export_config_dialog(&mut self, ctx: &egui::Context) {
         if let Some(path) = rfd::FileDialog::new()
-            .set_title("Ekspor Profil & Konfigurasi rsnap")
+            .set_title("Export rsnap config")
             .set_file_name("rsnap_profiles.json")
-            .add_filter("JSON Config", &["json"])
+            .add_filter("JSON", &["json"])
             .save_file()
         {
             match serde_json::to_string_pretty(&self.config) {
                 Ok(json) => match fs::write(&path, json) {
-                    Ok(_) => self.show_toast(ctx, format!("Berhasil diekspor ke {}", path.display())),
-                    Err(e) => self.show_toast(ctx, format!("Gagal menyimpan file: {}", e)),
+                    Ok(_) => self.show_toast(ctx, format!("Exported to {}", path.display())),
+                    Err(e) => self.show_toast(ctx, format!("Save failed: {}", e)),
                 },
-                Err(e) => self.show_toast(ctx, format!("Gagal serialisasi JSON: {}", e)),
+                Err(e) => self.show_toast(ctx, format!("JSON error: {}", e)),
             }
         }
     }
 
     fn import_config_dialog(&mut self, ctx: &egui::Context) {
         if let Some(path) = rfd::FileDialog::new()
-            .set_title("Impor Profil & Konfigurasi rsnap")
-            .add_filter("JSON Config", &["json"])
+            .set_title("Import rsnap config")
+            .add_filter("JSON", &["json"])
             .pick_file()
         {
             match fs::read_to_string(&path) {
                 Ok(raw) => match serde_json::from_str::<AppConfig>(&raw) {
                     Ok(mut imported) => {
                         if imported.profiles.is_empty() {
-                            self.show_toast(ctx, "File JSON tidak memiliki profil.");
+                            self.show_toast(ctx, "No profiles found in file");
                             return;
                         }
                         if imported.active_profile_idx >= imported.profiles.len() {
@@ -273,11 +273,11 @@ impl RsnapApp {
                         self.config = imported;
                         self.cancel_binding();
                         self.persist_and_sync();
-                        self.show_toast(ctx, "Konfigurasi rsnap berhasil diimpor!");
+                        self.show_toast(ctx, "Config imported");
                     }
-                    Err(e) => self.show_toast(ctx, format!("Format JSON tidak valid: {}", e)),
+                    Err(e) => self.show_toast(ctx, format!("Invalid JSON: {}", e)),
                 },
-                Err(e) => self.show_toast(ctx, format!("Gagal membaca file: {}", e)),
+                Err(e) => self.show_toast(ctx, format!("Read failed: {}", e)),
             }
         }
     }
@@ -311,7 +311,7 @@ impl RsnapApp {
                 active_glow,
             );
             if logo_resp
-                .on_hover_text("rsnap — Open-Source Rust SOCD & Keycap Studio")
+                .on_hover_text("rsnap open source SOCD keyboard tool")
                 .clicked()
             {
                 self.gear_spin_target += 1.2;
@@ -343,13 +343,13 @@ impl RsnapApp {
                 (
                     blend(tokens.bg_elevated, tokens.accent_success, 0.18),
                     tokens.accent_success,
-                    "LL-HOOK",
+                    "HOOK"
                 )
             } else {
                 (
                     blend(tokens.bg_elevated, tokens.accent_danger, 0.22),
                     tokens.accent_danger,
-                    "HOOK ERR",
+                    "NO HOOK"
                 )
             };
             Frame::NONE
@@ -367,7 +367,7 @@ impl RsnapApp {
                             resp.on_hover_text(err);
                         } else {
                             resp.on_hover_text(
-                                "Windows WH_KEYBOARD_LL & WH_MOUSE_LL aktif (<0.05ms di thread prioritas tertinggi).",
+                                "Low-level input hook active",
                             );
                         }
                     });
@@ -400,7 +400,7 @@ impl RsnapApp {
                             tokens.accent_success,
                             tokens,
                         )
-                        .on_hover_text("Aktifkan atau matikan pemrosesan SOCD secara global")
+                        .on_hover_text("Toggle SOCD globally")
                         .changed()
                         {
                             self.config.master_enabled = master_on;
@@ -410,7 +410,7 @@ impl RsnapApp {
 
                         ui.label(
                             RichText::new(if self.config.master_enabled {
-                                "AKTIF"
+                                "ON"
                             } else {
                                 "OFF"
                             })
@@ -424,11 +424,11 @@ impl RsnapApp {
             // Global Hotkey Selector
             let is_listening_hk = self.binding_target == BindingTarget::MasterHotkey;
             let hk_text = if is_listening_hk {
-                "Tekan Tombol...".to_string()
+                "Press key".to_string()
             } else if let Some(hk) = self.config.toggle_hotkey {
-                format!("Hotkey: {}", key_short_label(hk))
+                format!("Hotkey {}", key_short_label(hk))
             } else {
-                "Hotkey: Nonaktif".to_string()
+                "No hotkey".to_string()
             };
             if icon_label_button(
                 ui,
@@ -443,7 +443,7 @@ impl RsnapApp {
                 },
                 tokens,
             )
-            .on_hover_text("Klik untuk mengganti tombol pintas ON/OFF global di dalam game")
+            .on_hover_text("Change global on/off hotkey")
             .clicked()
             {
                 if is_listening_hk {
@@ -459,7 +459,7 @@ impl RsnapApp {
                     &self.icons,
                     "btn_clear_hk",
                     BiIcon::XLg,
-                    "Matikan hotkey global",
+                    "Clear global hotkey",
                     false,
                     tokens,
                 )
@@ -499,7 +499,7 @@ impl RsnapApp {
                 &self.icons,
                 "prof_new",
                 BiIcon::PlusLg,
-                "Buat profil baru",
+                "New profile",
                 false,
                 tokens,
             )
@@ -508,7 +508,7 @@ impl RsnapApp {
                 let n = self.config.profiles.len() + 1;
                 let layout = self.config.active_profile().layout;
                 self.config.profiles.push(Profile {
-                    name: format!("Profil Custom #{}", n),
+                    name: format!("Profile {}", n),
                     layout,
                     groups: vec![KeyGroup::new_pair(1, 0x41, 0x44, 0)],
                 });
@@ -521,7 +521,7 @@ impl RsnapApp {
                 &self.icons,
                 "prof_rename",
                 BiIcon::PencilSquare,
-                "Ubah nama profil aktif",
+                "Rename profile",
                 false,
                 tokens,
             )
@@ -536,14 +536,14 @@ impl RsnapApp {
                 &self.icons,
                 "prof_dup",
                 BiIcon::Copy,
-                "Duplikat profil aktif",
+                "Duplicate profile",
                 false,
                 tokens,
             )
             .clicked()
             {
                 let mut cloned = self.config.active_profile().clone();
-                cloned.name = format!("{} (Copy)", cloned.name);
+                cloned.name = format!("{} copy", cloned.name);
                 self.config.profiles.push(cloned);
                 self.config.active_profile_idx = self.config.profiles.len() - 1;
                 self.persist_and_sync();
@@ -555,7 +555,7 @@ impl RsnapApp {
                     &self.icons,
                     "prof_del",
                     BiIcon::Trash3,
-                    "Hapus profil aktif",
+                    "Delete profile",
                     true,
                     tokens,
                 )
@@ -573,7 +573,7 @@ impl RsnapApp {
                 &self.icons,
                 "prof_import",
                 BiIcon::Download,
-                "Impor profil JSON",
+                "Import JSON",
                 false,
                 tokens,
             )
@@ -587,7 +587,7 @@ impl RsnapApp {
                 &self.icons,
                 "prof_export",
                 BiIcon::Upload,
-                "Ekspor profil JSON",
+                "Export JSON",
                 false,
                 tokens,
             )
@@ -604,13 +604,13 @@ impl RsnapApp {
                 &self.icons,
                 "btn_hide_to_tray",
                 BiIcon::TrayMinimize,
-                "Sembunyikan ke System Tray sekarang (rsnap tetap berjalan di latar belakang)",
+                "Minimize to tray",
                 false,
                 tokens,
             )
             .clicked()
             {
-                self.tray.hide_to_tray();
+                self.tray.hide_to_tray(&ctx);
             }
 
             let theme_icon = if self.config.dark_mode {
@@ -623,7 +623,7 @@ impl RsnapApp {
                 &self.icons,
                 "btn_theme_toggle",
                 theme_icon,
-                "Ganti Tema Mode Gelap / Mode Terang",
+                "Toggle dark or light theme",
                 false,
                 tokens,
             )
@@ -639,7 +639,7 @@ impl RsnapApp {
                 &self.icons,
                 "btn_quit_app",
                 BiIcon::Power,
-                "Keluar sepenuhnya dari rsnap (matikan hook & tutup proses)",
+                "Quit rsnap",
                 true,
                 tokens,
             )
@@ -670,7 +670,7 @@ impl RsnapApp {
                     self.icons
                         .ui_icon(ui, BiIcon::Keyboard, 16.0, tokens.accent_brand);
                     ui.label(
-                        RichText::new("Layout Keyboard:")
+                        RichText::new("Layout")
                             .size(13.5)
                             .strong()
                             .color(tokens.text_primary),
@@ -768,7 +768,7 @@ impl RsnapApp {
                                 tokens,
                             )
                             .on_hover_text(
-                                "Klik 2 tombol apa saja pada gambar keyboard untuk otomatis membuat pasangan baru",
+                                "Click any two keys on the keyboard to pair them",
                             )
                             .changed()
                             {
@@ -776,7 +776,7 @@ impl RsnapApp {
                                 let _ = self.config.save();
                             }
                             ui.label(
-                                RichText::new("Klik Cepat Pasangan")
+                                RichText::new("Quick Pair")
                                     .size(12.0)
                                     .strong()
                                     .color(tokens.text_primary),
@@ -793,7 +793,7 @@ impl RsnapApp {
                                 tokens,
                             )
                             .on_hover_text(
-                                "Jika aktif, menutup jendela [X] akan menaruh rsnap ke System Tray tanpa mematikan SOCD",
+                                "Closing the window keeps rsnap running in the tray",
                             )
                             .changed()
                             {
@@ -801,7 +801,7 @@ impl RsnapApp {
                                 let _ = self.config.save();
                             }
                             ui.label(
-                                RichText::new("Tutup [X] ke Tray")
+                                RichText::new("Close to Tray")
                                     .size(12.0)
                                     .strong()
                                     .color(tokens.text_primary),
@@ -818,10 +818,10 @@ impl RsnapApp {
                                     RichText::new(text).size(11.5).color(tokens.text_muted),
                                 );
                             };
-                            draw_dot(ui, tokens.accent_success, "Aktif (ON)");
-                            draw_dot(ui, tokens.accent_warning, "Ditahan SOCD (HOLD)");
+                            draw_dot(ui, tokens.accent_success, "On");
+                            draw_dot(ui, tokens.accent_warning, "Hold");
                             ui.label(
-                                RichText::new("• Klik Kiri 2 Tombol = Pasangkan • Klik Kanan = Lepas")
+                                RichText::new("Left click pairs, right click removes")
                                     .size(11.5)
                                     .color(tokens.text_muted),
                             );
@@ -842,14 +842,14 @@ impl RsnapApp {
                                         );
                                         ui.label(
                                             RichText::new(format!(
-                                                "Tombol #1 [{}] dipilih — Klik tombol ke-2 di gambar keyboard atau tekan tombol fisik!",
+                                                "First key {} selected, click or press a second key",
                                                 key_short_label(k1)
                                             ))
                                             .size(12.0)
                                             .strong()
                                             .color(tokens.accent_warning),
                                         );
-                                        if ui.small_button("Batal").clicked() {
+                                        if ui.small_button("Cancel").clicked() {
                                             self.cancel_binding();
                                         }
                                     });
@@ -861,16 +861,16 @@ impl RsnapApp {
                                     group_idx,
                                     slot_idx,
                                 } => format!(
-                                    "Menunggu tombol untuk Grup G{} (Slot #{}) — Tekan tombol fisik apa saja atau klik di gambar keyboard!",
+                                    "Press a key or click the keyboard for group G{} slot {}",
                                     group_idx + 1,
                                     slot_idx + 1
                                 ),
                                 BindingTarget::AppendToGroup { group_idx } => format!(
-                                    "Tambah tombol ke Grup G{} — Tekan tombol fisik apa saja atau klik di gambar keyboard!",
+                                    "Press a key or click the keyboard to add to group G{}",
                                     group_idx + 1
                                 ),
                                 BindingTarget::MasterHotkey => {
-                                    "Menunggu Hotkey Global — Tekan tombol fisik apa saja atau klik di gambar keyboard!"
+                                    "Press a key or click the keyboard to set the global hotkey"
                                         .to_string()
                                 }
                                 _ => String::new(),
@@ -895,10 +895,10 @@ impl RsnapApp {
                                                 .strong()
                                                 .color(tokens.text_primary),
                                         );
-                                        if ui.small_button("Katalog 250+ VK").clicked() {
+                                        if ui.small_button("All Keys").clicked() {
                                             self.right_tab = RightPanelTab::AllKeysCatalog;
                                         }
-                                        if ui.small_button("Batal").clicked() {
+                                        if ui.small_button("Cancel").clicked() {
                                             self.cancel_binding();
                                         }
                                     });
@@ -1229,7 +1229,7 @@ impl RsnapApp {
                             if let Some(g) = self.config.active_profile().groups.get(gi) {
                                 ui.label(
                                     RichText::new(format!(
-                                        "Grup G{}: {} (Slot #{}, {})",
+                                        "Group G{}: {} slot {} {}",
                                         gi + 1,
                                         g.name,
                                         si + 1,
@@ -1239,13 +1239,13 @@ impl RsnapApp {
                                 );
                             }
                             ui.label(
-                                RichText::new("Klik Kiri: Ganti tombol  •  Klik Kanan: Lepas dari grup")
+                                RichText::new("Left click to rebind, right click to remove")
                                     .size(11.5)
                                     .color(tokens.text_muted),
                             );
                         } else if self.config.quick_pair_mode {
                             ui.label(
-                                RichText::new("Klik Kiri: Pilih untuk membuat pasangan rsnap baru")
+                                RichText::new("Click to start a new pair")
                                     .size(11.5)
                                     .color(tokens.accent_primary),
                             );
@@ -1283,7 +1283,7 @@ impl RsnapApp {
                     self.show_toast(
                         ctx,
                         format!(
-                            "Pasangan Grup G{} dihapus lewat klik kanan pada [{}]",
+                            "Removed group G{} on {}",
                             gi + 1,
                             key_short_label(k)
                         ),
@@ -1291,7 +1291,7 @@ impl RsnapApp {
                 } else {
                     self.show_toast(
                         ctx,
-                        format!("Tombol [{}] dilepas dari Grup G{}", key_short_label(k), gi + 1),
+                        format!("Removed {} from group G{}", key_short_label(k), gi + 1),
                     );
                 }
             }
@@ -1354,7 +1354,7 @@ impl RsnapApp {
                         .sum();
 
                     ui.label(
-                        RichText::new("Grup & Pasangan Key")
+                        RichText::new("Key Groups")
                             .size(15.0)
                             .strong()
                             .color(tokens.text_primary),
@@ -1367,7 +1367,7 @@ impl RsnapApp {
                         .show(ui, |ui| {
                             ui.label(
                                 RichText::new(format!(
-                                    "{} Grup • {} Tombol",
+                                    "{} groups, {} keys",
                                     group_count, total_mapped_keys
                                 ))
                                 .size(11.0)
@@ -1381,12 +1381,12 @@ impl RsnapApp {
                         &self.icons,
                         "btn_add_new_pair",
                         BiIcon::PlusLg,
-                        "Pasangan Baru",
+                        "New Pair",
                         BtnVariant::Primary,
                         tokens,
                     )
                     .on_hover_text(
-                        "Buat pasangan baru dan langsung pilih tombol pertama lewat fisik atau klik keyboard",
+                        "Create a new pair and pick the first key",
                     )
                     .clicked()
                     {
@@ -1404,11 +1404,11 @@ impl RsnapApp {
                         &self.icons,
                         "btn_open_all_vk",
                         BiIcon::Grid3x3Gap,
-                        "Katalog 250+ VK",
+                        "All Keys",
                         BtnVariant::Subtle,
                         tokens,
                     )
-                    .on_hover_text("Buka katalog lengkap semua kode tombol Windows (F13-F24, Media, Numpad, Simbol, Hex)")
+                    .on_hover_text("Browse all supported virtual keys and custom hex codes")
                     .clicked()
                     {
                         self.right_tab = RightPanelTab::AllKeysCatalog;
@@ -1420,17 +1420,17 @@ impl RsnapApp {
                             &self.icons,
                             "btn_clear_all_groups",
                             BiIcon::Trash3,
-                            "Reset",
+                            "Clear",
                             BtnVariant::DangerSubtle,
                             tokens,
                         )
-                        .on_hover_text("Hapus seluruh pasangan tombol pada profil ini")
+                        .on_hover_text("Remove all groups from this profile")
                         .clicked()
                     {
                         self.cancel_binding();
                         self.config.active_profile_mut().groups.clear();
                         self.persist_and_sync();
-                        self.show_toast(&ctx, "Semua pasangan tombol pada profil ini direset.");
+                        self.show_toast(&ctx, "All groups cleared");
                     }
                 });
 
@@ -1438,26 +1438,26 @@ impl RsnapApp {
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing.x = 5.0;
                     ui.label(
-                        RichText::new("Preset:")
+                        RichText::new("Presets")
                             .size(11.5)
                             .strong()
                             .color(tokens.text_muted),
                     );
                     let presets: &[(&str, KeyId, KeyId)] = &[
-                        ("A ↔ D", 0x41, 0x44),
-                        ("W ↔ S", 0x57, 0x53),
-                        ("Q ↔ E", 0x51, 0x45),
-                        ("Kiri ↔ Kanan", 0x25, 0x27),
-                        ("Atas ↔ Bawah", 0x26, 0x28),
-                        ("LShift ↔ LCtrl", 0xA0, 0xA2),
-                        ("Z ↔ C", 0x5A, 0x43),
-                        ("Num4 ↔ Num6", 0x64, 0x66),
-                        ("MB4 ↔ MB5", 0x05, 0x06),
+                        ("A / D", 0x41, 0x44),
+                        ("W / S", 0x57, 0x53),
+                        ("Q / E", 0x51, 0x45),
+                        ("Left / Right", 0x25, 0x27),
+                        ("Up / Down", 0x26, 0x28),
+                        ("LShift / LCtrl", 0xA0, 0xA2),
+                        ("Z / C", 0x5A, 0x43),
+                        ("Num4 / Num6", 0x64, 0x66),
+                        ("MB4 / MB5", 0x05, 0x06),
                     ];
                     for &(label, k1, k2) in presets {
                         if ui
-                            .small_button(format!("+ {}", label))
-                            .on_hover_text(format!("Tambahkan pasangan {}", label))
+                            .small_button(label)
+                            .on_hover_text(format!("Add pair {}", label))
                             .clicked()
                         {
                             self.cancel_binding();
@@ -1490,14 +1490,14 @@ impl RsnapApp {
                                 );
                                 ui.add_space(4.0);
                                 ui.label(
-                                    RichText::new("Belum ada grup tombol aktif")
+                                    RichText::new("No active key groups")
                                         .size(14.5)
                                         .strong()
                                         .color(tokens.text_secondary),
                                 );
                                 ui.label(
                                     RichText::new(
-                                        "Klik 2 tombol apa saja langsung pada Gambar Keyboard di atas, atau gunakan tombol '+ Pasangan Baru' & Preset.",
+                                        "Click any two keys on the keyboard or choose a preset.",
                                     )
                                     .size(12.0)
                                     .color(tokens.text_muted),
@@ -1552,7 +1552,7 @@ impl RsnapApp {
                                             gc,
                                             tokens,
                                         )
-                                        .on_hover_text("Aktifkan atau nonaktifkan grup ini")
+                                        .on_hover_text("Enable or disable this group")
                                         .changed()
                                         {
                                             config_dirty = true;
@@ -1570,7 +1570,7 @@ impl RsnapApp {
                                         if ui
                                             .add(swatch_btn)
                                             .on_hover_text(
-                                                "Klik untuk mengganti warna penanda grup di gambar keyboard",
+                                                "Change group color",
                                             )
                                             .clicked()
                                         {
@@ -1584,7 +1584,7 @@ impl RsnapApp {
                                         let name_resp = ui.add(
                                             egui::TextEdit::singleline(&mut g.name)
                                                 .desired_width(150.0)
-                                                .hint_text("Nama grup..."),
+                                                .hint_text("Group name"),
                                         );
                                         if name_resp.changed() {
                                             config_dirty = true;
@@ -1619,7 +1619,7 @@ impl RsnapApp {
                                             &self.icons,
                                             ("del_grp", g.id),
                                             BiIcon::Trash3,
-                                            "Hapus grup ini",
+                                            "Delete group",
                                             true,
                                             tokens,
                                         )
@@ -1658,11 +1658,11 @@ impl RsnapApp {
                                             ));
 
                                             let btn_text = if is_listening {
-                                                "Tekan / Klik...".to_string()
+                                                "Press key".to_string()
                                             } else if is_supp {
-                                                format!("{} • HOLD", key_short_label(k))
+                                                format!("{} hold", key_short_label(k))
                                             } else if is_virt {
-                                                format!("{} • ON", key_short_label(k))
+                                                format!("{} on", key_short_label(k))
                                             } else {
                                                 key_short_label(k)
                                             };
@@ -1702,7 +1702,7 @@ impl RsnapApp {
                                             .corner_radius(CornerRadius::same(7));
 
                                             let resp = ui.add(key_btn).on_hover_text(format!(
-                                                "{}\nKlik untuk mengganti tombol ini",
+                                                "{}\nClick to rebind",
                                                 key_full_name(k)
                                             ));
 
@@ -1725,7 +1725,7 @@ impl RsnapApp {
                                                     &self.icons,
                                                     ("rm_slot", g.id, si),
                                                     BiIcon::XLg,
-                                                    "Lepas tombol ini dari grup",
+                                                    "Remove key from group",
                                                     false,
                                                     tokens,
                                                 )
@@ -1747,9 +1747,9 @@ impl RsnapApp {
                                         let is_appending = current_binding
                                             == BindingTarget::AppendToGroup { group_idx: gi };
                                         let append_txt = if is_appending {
-                                            "Menunggu..."
+                                            "Waiting"
                                         } else {
-                                            "Tombol"
+                                            "Add key"
                                         };
                                         if icon_label_button(
                                             ui,
@@ -1765,7 +1765,7 @@ impl RsnapApp {
                                             tokens,
                                         )
                                         .on_hover_text(
-                                            "Tambahkan tombol ke-3, ke-4, dst. ke dalam grup SOCD ini",
+                                            "Add another key to this group",
                                         )
                                         .clicked()
                                         {
@@ -1858,12 +1858,12 @@ impl RsnapApp {
                                 (
                                     RightPanelTab::LiveMonitor,
                                     BiIcon::Activity,
-                                    "Monitor & Tes",
+                                    "Monitor",
                                 ),
                                 (
                                     RightPanelTab::AllKeysCatalog,
                                     BiIcon::Grid3x3Gap,
-                                    "Semua Tombol (250+)",
+                                    "All Keys",
                                 ),
                             ];
                             let each_w = ((ui.available_width() - 6.0) * 0.5).max(100.0);
@@ -1946,7 +1946,7 @@ impl RsnapApp {
             self.icons
                 .ui_icon(ui, BiIcon::LightningCharge, 13.5, tokens.accent_brand);
             ui.label(
-                RichText::new(format!("Intervensi SOCD: {}", snap.total_interventions))
+                RichText::new(format!("Events: {}", snap.total_interventions))
                     .strong()
                     .color(tokens.text_primary),
             );
@@ -1956,7 +1956,7 @@ impl RsnapApp {
                     &self.icons,
                     "btn_reset_stats",
                     BiIcon::ArrowCounterclockwise,
-                    "Reset penghitung & riwayat log SOCD",
+                    "Clear event count and log",
                     false,
                     tokens,
                 )
@@ -1989,7 +1989,7 @@ impl RsnapApp {
                 ui.set_min_width(ui.available_width());
                 ui.label(
                     RichText::new(format!(
-                        "Fisik Ditahan :  {}",
+                        "Physical  {}",
                         fmt_keys(&snap.physically_down)
                     ))
                     .size(12.0)
@@ -1997,7 +1997,7 @@ impl RsnapApp {
                 );
                 ui.label(
                     RichText::new(format!(
-                        "Output Aktif  :  {}",
+                        "Output    {}",
                         fmt_keys(&snap.virtually_down)
                     ))
                     .size(12.0)
@@ -2006,7 +2006,7 @@ impl RsnapApp {
                 );
                 ui.label(
                     RichText::new(format!(
-                        "SOCD Hold     :  {}",
+                        "Held      {}",
                         fmt_keys(&snap.suppressed_keys)
                     ))
                     .size(12.0)
@@ -2017,7 +2017,7 @@ impl RsnapApp {
         ui.add_space(6.0);
 
         ui.label(
-            RichText::new("Area Tes Counter-Strafe Langsung:")
+            RichText::new("Test Box")
                 .size(12.0)
                 .strong()
                 .color(tokens.text_primary),
@@ -2026,14 +2026,14 @@ impl RsnapApp {
             ui.add(
                 egui::TextEdit::singleline(&mut self.test_typing_buffer)
                     .desired_width(ui.available_width() - 38.0)
-                    .hint_text("Klik di sini, tahan A & tap D..."),
+                    .hint_text("Hold A and tap D here"),
             );
             if icon_square_button(
                 ui,
                 &self.icons,
                 "btn_clear_test",
                 BiIcon::XLg,
-                "Bersihkan kotak tes",
+                "Clear test box",
                 false,
                 tokens,
             )
@@ -2045,7 +2045,7 @@ impl RsnapApp {
 
         ui.add_space(6.0);
         ui.label(
-            RichText::new("Log Transisi Real-Time:")
+            RichText::new("Event Log")
                 .size(12.0)
                 .strong()
                 .color(tokens.text_secondary),
@@ -2058,7 +2058,7 @@ impl RsnapApp {
                 if snap.recent_logs.is_empty() {
                     ui.label(
                         RichText::new(
-                            "Tekan dua tombol berlawanan (misal tahan A lalu tekan D) untuk melihat transisi rsnap secara real-time.",
+                            "Press opposing keys to see live SOCD transitions.",
                         )
                         .size(11.5)
                         .color(tokens.text_muted),
@@ -2101,7 +2101,7 @@ impl RsnapApp {
             ui.add(
                 egui::TextEdit::singleline(&mut self.catalog_search)
                     .desired_width((ui.available_width() - reserve).max(80.0))
-                    .hint_text("Cari tombol (F13, RShift, Vol, Num, 0xE2)..."),
+                    .hint_text("Search keys"),
             );
             if !self.catalog_search.is_empty()
                 && icon_square_button(
@@ -2109,7 +2109,7 @@ impl RsnapApp {
                     &self.icons,
                     "clr_cat_search",
                     BiIcon::XLg,
-                    "Bersihkan pencarian",
+                    "Clear search",
                     false,
                     tokens,
                 )
@@ -2123,7 +2123,7 @@ impl RsnapApp {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
             if ui
-                .selectable_label(self.catalog_category.is_none(), "Semua")
+                .selectable_label(self.catalog_category.is_none(), "All")
                 .clicked()
             {
                 self.catalog_category = None;
@@ -2141,7 +2141,7 @@ impl RsnapApp {
         // Custom Hex VK Binder
         ui.horizontal(|ui| {
             ui.label(
-                RichText::new("VK Hex:")
+                RichText::new("Hex VK")
                     .size(11.5)
                     .color(tokens.text_secondary),
             );
@@ -2155,7 +2155,7 @@ impl RsnapApp {
                 &self.icons,
                 "btn_bind_hex",
                 BiIcon::CheckLg,
-                "Pasang Hex",
+                "Bind",
                 BtnVariant::Subtle,
                 tokens,
             )
@@ -2172,11 +2172,11 @@ impl RsnapApp {
                     } else {
                         self.show_toast(
                             ctx,
-                            "Gunakan kode VK 0x03 s/d 0xFE (untuk Shift/Ctrl/Alt gunakan L/R 0xA0-0xA5).",
+                            "Use a VK code between 0x03 and 0xFE",
                         );
                     }
                 } else {
-                    self.show_toast(ctx, "Format Hex tidak valid (contoh: 0x7C).");
+                    self.show_toast(ctx, "Invalid hex code");
                 }
             }
         });
@@ -2242,11 +2242,11 @@ impl RsnapApp {
                         if ui
                             .add(btn)
                             .on_hover_text(format!(
-                                "{} (VK 0x{:02X}{})\nKategori: {}\nKlik untuk memasang tombol ini",
+                                "{} 0x{:02X}{}\n{}\nClick to bind",
                                 meta.full_name,
                                 meta.id,
                                 if meta.default_extended {
-                                    " • Extended"
+                                    " extended"
                                 } else {
                                     ""
                                 },
@@ -2273,7 +2273,7 @@ impl RsnapApp {
             self.show_toast(
                 ctx,
                 format!(
-                    "Tombol #1 [{}] dipilih — pilih tombol ke-2 untuk membuat pasangan!",
+                    "First key {} selected, choose a second key",
                     key_short_label(k)
                 ),
             );
@@ -2316,22 +2316,22 @@ impl RsnapApp {
         }
         let mut open = self.rename_profile_modal;
         let mut save_clicked = false;
-        egui::Window::new("Ubah Nama Profil")
+        egui::Window::new("Rename Profile")
             .collapsible(false)
             .resizable(false)
             .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
             .open(&mut open)
             .show(ctx, |ui| {
-                ui.label("Masukkan nama profil:");
+                ui.label("Profile name");
                 let resp = ui.text_edit_singleline(&mut self.rename_profile_buf);
                 if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                     save_clicked = true;
                 }
                 ui.horizontal(|ui| {
-                    if ui.button("Simpan").clicked() {
+                    if ui.button("Save").clicked() {
                         save_clicked = true;
                     }
-                    if ui.button("Batal").clicked() {
+                    if ui.button("Cancel").clicked() {
                         self.rename_profile_modal = false;
                     }
                 });
@@ -2357,7 +2357,7 @@ impl eframe::App for RsnapApp {
         if ctx.input(|i| i.viewport().close_requested()) && !self.tray.is_quit_requested() {
             if self.config.close_to_tray {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-                self.tray.hide_to_tray();
+                self.tray.hide_to_tray(ctx);
                 return;
             } else {
                 self.tray.remove_tray_icon();
@@ -2446,12 +2446,12 @@ impl eframe::App for RsnapApp {
                     } else {
                         ui.label(
                             RichText::new(format!(
-                                "Profil otomatis tersimpan • {}  |  System Tray: {}",
+                                "Saved to {}   Tray {}",
                                 AppConfig::config_path().display(),
                                 if self.config.close_to_tray {
-                                    "Aktif saat tutup [X]"
+                                    "on"
                                 } else {
-                                    "Tutup langsung"
+                                    "off"
                                 }
                             ))
                             .size(11.2)
@@ -2461,11 +2461,9 @@ impl eframe::App for RsnapApp {
 
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                         ui.label(
-                            RichText::new(
-                                "rsnap MIT Open-Source • Universal VK 0x03-0xFE + ScanCode",
-                            )
-                            .size(11.2)
-                            .color(tokens.text_muted),
+                            RichText::new("rsnap MIT")
+                                .size(11.2)
+                                .color(tokens.text_muted),
                         );
                     });
                 });

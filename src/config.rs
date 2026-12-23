@@ -34,26 +34,26 @@ impl SocdMode {
 
     pub fn short_label(self) -> &'static str {
         match self {
-            SocdMode::LastInput => "rsnap (Last Input)",
-            SocdMode::Neutral => "SOCD Neutral (Null)",
-            SocdMode::FirstInput => "First Input Lock",
-            SocdMode::FirstKeyPriority => "Prioritas Tombol #1",
+            SocdMode::LastInput => "Last Input",
+            SocdMode::Neutral => "Neutral",
+            SocdMode::FirstInput => "First Input",
+            SocdMode::FirstKeyPriority => "Key 1 Priority",
         }
     }
 
     pub fn description(self) -> &'static str {
         match self {
             SocdMode::LastInput => {
-                "Tombol terakhir yang ditekan langsung aktif; saat dilepas, tombol sebelumnya otomatis aktif kembali."
+                "Last pressed key wins. Releasing it restores the previous held key."
             }
             SocdMode::Neutral => {
-                "Jika 2+ tombol dalam grup ditekan bersamaan, semuanya dilepas (netral/berhenti instan)."
+                "Holding two or more keys releases all of them."
             }
             SocdMode::FirstInput => {
-                "Tombol pertama yang ditahan tetap menang hingga dilepas."
+                "First held key stays active until released."
             }
             SocdMode::FirstKeyPriority => {
-                "Tombol urutan pertama di grup ini selalu menang atas tombol lainnya."
+                "First key in the group always wins."
             }
         }
     }
@@ -71,7 +71,7 @@ pub struct KeyGroup {
 
 impl KeyGroup {
     pub fn new_pair(id: u64, k1: KeyId, k2: KeyId, color_idx: u8) -> Self {
-        let name = format!("{} <-> {}", key_short_label(k1), key_short_label(k2));
+        let name = format!("{} / {}", key_short_label(k1), key_short_label(k2));
         Self {
             id,
             name,
@@ -84,10 +84,10 @@ impl KeyGroup {
 
     pub fn refresh_auto_name(&mut self) {
         if self.keys.is_empty() {
-            self.name = "Grup Kosong".to_string();
+            self.name = "Empty Group".to_string();
         } else {
             let parts: Vec<String> = self.keys.iter().map(|&k| key_short_label(k)).collect();
-            self.name = parts.join(" <-> ");
+            self.name = parts.join(" / ");
         }
     }
 }
@@ -151,12 +151,12 @@ pub struct AppConfig {
 impl Default for AppConfig {
     fn default() -> Self {
         let fps_wasd = Profile {
-            name: "FPS WASD (A-D & W-S)".to_string(),
+            name: "FPS WASD".to_string(),
             layout: KeyboardLayoutKind::TklAnsi,
             groups: vec![
                 KeyGroup {
                     id: 1,
-                    name: "Strafe (A <-> D)".to_string(),
+                    name: "Strafe A / D".to_string(),
                     enabled: true,
                     mode: SocdMode::LastInput,
                     color_idx: 0,
@@ -164,7 +164,7 @@ impl Default for AppConfig {
                 },
                 KeyGroup {
                     id: 2,
-                    name: "Maju/Mundur (W <-> S)".to_string(),
+                    name: "Move W / S".to_string(),
                     enabled: true,
                     mode: SocdMode::LastInput,
                     color_idx: 1,
@@ -174,11 +174,11 @@ impl Default for AppConfig {
         };
 
         let strafe_only = Profile {
-            name: "Strafe A-D (CS2 / Valorant)".to_string(),
+            name: "Strafe A / D".to_string(),
             layout: KeyboardLayoutKind::Ansi60,
             groups: vec![KeyGroup {
                 id: 1,
-                name: "Strafe (A <-> D)".to_string(),
+                name: "Strafe A / D".to_string(),
                 enabled: true,
                 mode: SocdMode::LastInput,
                 color_idx: 0,
@@ -187,12 +187,12 @@ impl Default for AppConfig {
         };
 
         let arrows_profile = Profile {
-            name: "Arrow Keys + Lean".to_string(),
+            name: "Arrows and Lean".to_string(),
             layout: KeyboardLayoutKind::FullAnsi100,
             groups: vec![
                 KeyGroup {
                     id: 1,
-                    name: "Panah Kiri <-> Kanan".to_string(),
+                    name: "Left / Right".to_string(),
                     enabled: true,
                     mode: SocdMode::LastInput,
                     color_idx: 2,
@@ -200,7 +200,7 @@ impl Default for AppConfig {
                 },
                 KeyGroup {
                     id: 2,
-                    name: "Panah Atas <-> Bawah".to_string(),
+                    name: "Up / Down".to_string(),
                     enabled: true,
                     mode: SocdMode::LastInput,
                     color_idx: 3,
@@ -208,7 +208,7 @@ impl Default for AppConfig {
                 },
                 KeyGroup {
                     id: 3,
-                    name: "Lean (Q <-> E)".to_string(),
+                    name: "Lean Q / E".to_string(),
                     enabled: true,
                     mode: SocdMode::LastInput,
                     color_idx: 4,
@@ -250,6 +250,16 @@ impl AppConfig {
     pub fn config_path() -> PathBuf {
         if let Ok(appdata) = std::env::var("APPDATA") {
             let dir = PathBuf::from(appdata).join("rsnap");
+            let _ = fs::create_dir_all(&dir);
+            return dir.join("config.json");
+        }
+        if let Ok(xdg) = std::env::var("XDG_CONFIG_HOME") {
+            let dir = PathBuf::from(xdg).join("rsnap");
+            let _ = fs::create_dir_all(&dir);
+            return dir.join("config.json");
+        }
+        if let Ok(home) = std::env::var("HOME") {
+            let dir = PathBuf::from(home).join(".config").join("rsnap");
             let _ = fs::create_dir_all(&dir);
             return dir.join("config.json");
         }

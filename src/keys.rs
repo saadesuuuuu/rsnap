@@ -32,14 +32,14 @@ impl KeyCategory {
 
     pub fn label(self) -> &'static str {
         match self {
-            KeyCategory::AlphaNum => "Huruf & Angka",
-            KeyCategory::Modifiers => "Modifier & Sistem",
-            KeyCategory::Function => "F1 – F24",
-            KeyCategory::Navigation => "Navigasi & Panah",
+            KeyCategory::AlphaNum => "Letters and Digits",
+            KeyCategory::Modifiers => "Modifiers",
+            KeyCategory::Function => "F1 to F24",
+            KeyCategory::Navigation => "Navigation",
             KeyCategory::Numpad => "Numpad",
-            KeyCategory::Symbols => "Simbol & OEM",
-            KeyCategory::MediaSystem => "Media & Ekstra",
-            KeyCategory::MouseExtra => "Mouse & Lainnya",
+            KeyCategory::Symbols => "Symbols",
+            KeyCategory::MediaSystem => "Media",
+            KeyCategory::MouseExtra => "Mouse and Extra",
         }
     }
 }

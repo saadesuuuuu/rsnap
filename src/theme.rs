@@ -23,9 +23,9 @@ pub struct ThemeTokens {
     pub text_primary: Color32,
     pub text_secondary: Color32,
     pub text_muted: Color32,
-    pub accent_brand: Color32,   // Rust Ember Orange
-    pub accent_primary: Color32, // Tactical Sky Cyan
-    pub accent_success: Color32, // Emerald
+    pub accent_brand: Color32,   // Rust Orange
+    pub accent_primary: Color32, // Crisp Silver/Cyan highlight
+    pub accent_success: Color32, // Muted Emerald
     pub accent_warning: Color32, // Amber
     pub accent_danger: Color32,  // Rose
 }
@@ -35,68 +35,68 @@ impl ThemeTokens {
         if dark {
             Self {
                 dark: true,
-                bg_app: Color32::from_rgb(9, 12, 18),           // #090C12 Deep Obsidian
-                bg_card: Color32::from_rgb(15, 20, 30),         // #0F141E Studio Surface
-                bg_recessed: Color32::from_rgb(11, 15, 23),     // #0B0F17 Track / Well
-                bg_elevated: Color32::from_rgb(23, 30, 45),     // #171E2D Control Fill
-                bg_kb_chassis: Color32::from_rgb(17, 23, 35),   // #111723 Machined Case
-                bg_kb_plate: Color32::from_rgb(8, 11, 17),      // #080B11 Switch Plate
-                key_skirt: Color32::from_rgb(19, 25, 38),
-                key_top: Color32::from_rgb(30, 39, 58),
-                key_top_hover: Color32::from_rgb(44, 58, 84),
-                key_border: Color32::from_rgb(48, 62, 90),
-                border_subtle: Color32::from_rgb(30, 40, 58),
-                border_strong: Color32::from_rgb(56, 73, 105),
-                text_primary: Color32::from_rgb(245, 248, 252),   // >15:1
-                text_secondary: Color32::from_rgb(176, 190, 212), // >7.5:1
-                text_muted: Color32::from_rgb(126, 142, 168),     // >4.7:1
-                accent_brand: Color32::from_rgb(249, 115, 22),    // Rust Orange #F97316
-                accent_primary: Color32::from_rgb(14, 165, 233),  // Tactical Cyan #0EA5E9
-                accent_success: Color32::from_rgb(16, 185, 129),  // Emerald #10B981
-                accent_warning: Color32::from_rgb(245, 158, 11),  // Amber #F59E0B
-                accent_danger: Color32::from_rgb(244, 63, 94),    // Rose #F43F5E
+                bg_app: Color32::from_rgb(10, 10, 11),         // #0A0A0B True Near-Black
+                bg_card: Color32::from_rgb(18, 18, 20),        // #121214 Charcoal
+                bg_recessed: Color32::from_rgb(13, 13, 15),    // #0D0D0F Deep Well
+                bg_elevated: Color32::from_rgb(28, 28, 31),    // #1C1C1F Dark Gray Control
+                bg_kb_chassis: Color32::from_rgb(20, 20, 22),  // #141416 Matte Case
+                bg_kb_plate: Color32::from_rgb(10, 10, 12),    // #0A0A0C Recessed Plate
+                key_skirt: Color32::from_rgb(22, 22, 25),
+                key_top: Color32::from_rgb(36, 36, 40),
+                key_top_hover: Color32::from_rgb(52, 52, 58),
+                key_border: Color32::from_rgb(58, 58, 64),
+                border_subtle: Color32::from_rgb(38, 38, 42),
+                border_strong: Color32::from_rgb(68, 68, 74),
+                text_primary: Color32::from_rgb(242, 242, 244),
+                text_secondary: Color32::from_rgb(180, 180, 186),
+                text_muted: Color32::from_rgb(128, 128, 136),
+                accent_brand: Color32::from_rgb(224, 108, 42),   // Warm Rust Orange
+                accent_primary: Color32::from_rgb(161, 161, 170),// Neutral Zinc/Gray
+                accent_success: Color32::from_rgb(52, 211, 153), // Clean Emerald
+                accent_warning: Color32::from_rgb(245, 158, 11), // Amber
+                accent_danger: Color32::from_rgb(244, 63, 94),   // Rose
             }
         } else {
             Self {
                 dark: false,
-                bg_app: Color32::from_rgb(242, 245, 250),         // #F2F5FA
-                bg_card: Color32::from_rgb(255, 255, 255),        // #FFFFFF
-                bg_recessed: Color32::from_rgb(233, 238, 246),    // #E9EEF6
-                bg_elevated: Color32::from_rgb(244, 247, 252),    // #F4F7FC
-                bg_kb_chassis: Color32::from_rgb(225, 232, 242),  // #E1E8F2
-                bg_kb_plate: Color32::from_rgb(202, 212, 226),    // #CAD4E2
-                key_skirt: Color32::from_rgb(178, 191, 209),
-                key_top: Color32::from_rgb(253, 254, 255),
-                key_top_hover: Color32::from_rgb(236, 243, 253),
-                key_border: Color32::from_rgb(165, 179, 199),
-                border_subtle: Color32::from_rgb(214, 222, 234),
-                border_strong: Color32::from_rgb(152, 167, 188),
-                text_primary: Color32::from_rgb(15, 23, 42),    // #0F172A >15:1
-                text_secondary: Color32::from_rgb(51, 65, 85),  // #334155 >8:1
-                text_muted: Color32::from_rgb(84, 100, 124),    // >4.8:1
-                accent_brand: Color32::from_rgb(234, 88, 12),   // Deep Rust #EA580C
-                accent_primary: Color32::from_rgb(2, 132, 199), // Deep Cyan #0284C7
-                accent_success: Color32::from_rgb(5, 150, 105), // Deep Emerald #059669
-                accent_warning: Color32::from_rgb(217, 119, 6), // Deep Amber #D97706
-                accent_danger: Color32::from_rgb(225, 29, 72),  // Deep Rose #E11D48
+                bg_app: Color32::from_rgb(238, 238, 240),
+                bg_card: Color32::from_rgb(252, 252, 253),
+                bg_recessed: Color32::from_rgb(228, 228, 232),
+                bg_elevated: Color32::from_rgb(242, 242, 245),
+                bg_kb_chassis: Color32::from_rgb(220, 220, 225),
+                bg_kb_plate: Color32::from_rgb(200, 200, 206),
+                key_skirt: Color32::from_rgb(176, 176, 182),
+                key_top: Color32::from_rgb(252, 252, 253),
+                key_top_hover: Color32::from_rgb(235, 235, 239),
+                key_border: Color32::from_rgb(168, 168, 176),
+                border_subtle: Color32::from_rgb(212, 212, 218),
+                border_strong: Color32::from_rgb(156, 156, 164),
+                text_primary: Color32::from_rgb(20, 20, 22),
+                text_secondary: Color32::from_rgb(64, 64, 70),
+                text_muted: Color32::from_rgb(104, 104, 112),
+                accent_brand: Color32::from_rgb(210, 88, 20),
+                accent_primary: Color32::from_rgb(82, 82, 91),
+                accent_success: Color32::from_rgb(5, 150, 105),
+                accent_warning: Color32::from_rgb(217, 119, 6),
+                accent_danger: Color32::from_rgb(225, 29, 72),
             }
         }
     }
 }
 
 pub const GROUP_PALETTE: &[Color32; 12] = &[
-    Color32::from_rgb(14, 165, 233),  // 0: Sky Cyan
-    Color32::from_rgb(16, 185, 129),  // 1: Emerald
-    Color32::from_rgb(249, 115, 22),  // 2: Rust Orange
-    Color32::from_rgb(139, 92, 246),  // 3: Violet
+    Color32::from_rgb(224, 108, 42),  // 0: Rust Orange
+    Color32::from_rgb(56, 189, 248),  // 1: Sky
+    Color32::from_rgb(52, 211, 153),  // 2: Emerald
+    Color32::from_rgb(167, 139, 250), // 3: Violet
     Color32::from_rgb(245, 158, 11),  // 4: Amber
     Color32::from_rgb(244, 63, 94),   // 5: Rose
-    Color32::from_rgb(59, 130, 246),  // 6: Royal Blue
-    Color32::from_rgb(132, 204, 22),  // 7: Lime
-    Color32::from_rgb(217, 70, 239),  // 8: Fuchsia
-    Color32::from_rgb(20, 184, 166),  // 9: Teal
-    Color32::from_rgb(99, 102, 241),  // 10: Indigo
-    Color32::from_rgb(236, 72, 153),  // 11: Pink
+    Color32::from_rgb(96, 165, 250),  // 6: Blue
+    Color32::from_rgb(163, 230, 53),  // 7: Lime
+    Color32::from_rgb(232, 121, 249), // 8: Fuchsia
+    Color32::from_rgb(45, 212, 191),  // 9: Teal
+    Color32::from_rgb(129, 140, 248), // 10: Indigo
+    Color32::from_rgb(244, 114, 182), // 11: Pink
 ];
 
 #[inline]
@@ -174,16 +174,16 @@ pub fn apply_theme(ctx: &Context, dark: bool) {
     visuals.widgets.inactive.bg_stroke = Stroke::new(1.0f32, tokens.border_subtle);
     visuals.widgets.inactive.corner_radius = cr;
 
-    visuals.widgets.hovered.bg_fill = blend(tokens.bg_elevated, tokens.accent_primary, 0.16);
-    visuals.widgets.hovered.bg_stroke = Stroke::new(1.2f32, tokens.accent_primary);
+    visuals.widgets.hovered.bg_fill = blend(tokens.bg_elevated, tokens.border_strong, 0.35);
+    visuals.widgets.hovered.bg_stroke = Stroke::new(1.2f32, tokens.border_strong);
     visuals.widgets.hovered.corner_radius = cr;
 
-    visuals.widgets.active.bg_fill = blend(tokens.bg_elevated, tokens.accent_primary, 0.28);
-    visuals.widgets.active.bg_stroke = Stroke::new(1.4f32, tokens.accent_primary);
+    visuals.widgets.active.bg_fill = blend(tokens.bg_elevated, tokens.border_strong, 0.55);
+    visuals.widgets.active.bg_stroke = Stroke::new(1.4f32, tokens.text_secondary);
     visuals.widgets.active.corner_radius = cr;
 
-    visuals.selection.bg_fill = blend(tokens.bg_elevated, tokens.accent_primary, 0.30);
-    visuals.selection.stroke = Stroke::new(1.2f32, tokens.accent_primary);
+    visuals.selection.bg_fill = blend(tokens.bg_elevated, tokens.accent_brand, 0.32);
+    visuals.selection.stroke = Stroke::new(1.2f32, tokens.accent_brand);
 
     style.visuals = visuals;
     ctx.set_style(style);
@@ -197,7 +197,7 @@ pub enum BtnVariant {
     DangerSubtle,
 }
 
-/// Smooth-animated pill toggle switch (`34x19px`). Returns `true` if toggled on this frame.
+/// Smooth-animated pill toggle switch (`34x19px`).
 pub fn animated_switch(
     ui: &mut Ui,
     id_source: impl std::hash::Hash,
@@ -240,16 +240,13 @@ pub fn animated_switch(
     let min_x = rect.min.x + radius;
     let max_x = rect.max.x - radius;
     let cx = min_x + (max_x - min_x) * t;
-    ui.painter().circle_filled(
-        Pos2::new(cx, rect.center().y),
-        thumb_r,
-        Color32::WHITE,
-    );
+    ui.painter()
+        .circle_filled(Pos2::new(cx, rect.center().y), thumb_r, Color32::WHITE);
 
     resp
 }
 
-/// Studio button combining a crisp Bootstrap Icon + label with smooth hover transition.
+/// Studio button combining a Bootstrap Icon + label with smooth hover transition.
 pub fn icon_label_button(
     ui: &mut Ui,
     icons: &IconAtlas,
@@ -281,21 +278,33 @@ pub fn icon_label_button(
 
     let (base_bg, hover_bg, border_c, fg_c) = match variant {
         BtnVariant::Primary => (
-            tokens.accent_primary,
-            blend(tokens.accent_primary, Color32::WHITE, 0.15),
-            tokens.accent_primary,
+            if tokens.dark {
+                Color32::from_rgb(63, 63, 70)
+            } else {
+                Color32::from_rgb(39, 39, 42)
+            },
+            if tokens.dark {
+                Color32::from_rgb(82, 82, 91)
+            } else {
+                Color32::from_rgb(63, 63, 70)
+            },
+            if tokens.dark {
+                Color32::from_rgb(96, 96, 106)
+            } else {
+                Color32::from_rgb(39, 39, 42)
+            },
             Color32::WHITE,
         ),
         BtnVariant::Brand => (
             tokens.accent_brand,
-            blend(tokens.accent_brand, Color32::WHITE, 0.15),
+            blend(tokens.accent_brand, Color32::WHITE, 0.14),
             tokens.accent_brand,
             Color32::WHITE,
         ),
         BtnVariant::Subtle => (
             tokens.bg_elevated,
-            blend(tokens.bg_elevated, tokens.accent_primary, 0.18),
-            blend(tokens.border_subtle, tokens.accent_primary, hov * 0.85),
+            blend(tokens.bg_elevated, tokens.border_strong, 0.45),
+            blend(tokens.border_subtle, tokens.border_strong, hov),
             tokens.text_primary,
         ),
         BtnVariant::DangerSubtle => (
@@ -332,7 +341,7 @@ pub fn icon_label_button(
     resp
 }
 
-/// Compact square `29x29px` Bootstrap Icon toolbar button with smooth hover glow.
+/// Compact square `29x29px` Bootstrap Icon toolbar button with smooth hover transition.
 pub fn icon_square_button(
     ui: &mut Ui,
     icons: &IconAtlas,
@@ -352,10 +361,14 @@ pub fn icon_square_button(
     let accent = if danger {
         tokens.accent_danger
     } else {
-        tokens.accent_primary
+        tokens.border_strong
     };
-    let fill = blend(tokens.bg_elevated, accent, hov * 0.22);
-    let stroke_c = blend(tokens.border_subtle, accent, hov * 0.85);
+    let fill = blend(
+        tokens.bg_elevated,
+        accent,
+        if danger { hov * 0.22 } else { hov * 0.45 },
+    );
+    let stroke_c = blend(tokens.border_subtle, accent, hov * 0.9);
     let icon_c = if danger {
         blend(tokens.text_secondary, tokens.accent_danger, 0.55 + hov * 0.45)
     } else {

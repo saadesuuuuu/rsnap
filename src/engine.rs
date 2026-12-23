@@ -264,7 +264,7 @@ impl SocdCore {
                 toggled_state = Some(self.master_enabled);
                 let state_str = if self.master_enabled { "ON" } else { "OFF" };
                 self.push_log(format!(
-                    "Hotkey [{}] -> rsnap {}",
+                    "Hotkey {} set rsnap {}",
                     key_short_label(key),
                     state_str
                 ));
@@ -350,15 +350,15 @@ impl SocdCore {
             self.total_interventions += 1;
             let log = match (prev_active, desired_active) {
                 (Some(old_k), Some(new_k)) => format!(
-                    "rsnap: [{} UP] -> [{} DOWN]",
+                    "{} up, {} down",
                     key_short_label(old_k),
                     key_short_label(new_k)
                 ),
                 (Some(old_k), None) => {
-                    format!("Neutral: [{} UP] (2+ tombol ditahan)", key_short_label(old_k))
+                    format!("Neutral, {} up", key_short_label(old_k))
                 }
                 (None, Some(new_k)) => {
-                    format!("Restore: [{} DOWN] aktif kembali", key_short_label(new_k))
+                    format!("Restore, {} down", key_short_label(new_k))
                 }
                 (None, None) => String::new(),
             };
@@ -551,7 +551,7 @@ fn spawn_win32_hook_thread(shared: Arc<Mutex<SharedState>>) {
                 if kb_hook.is_null() {
                     guard.hook_active = false;
                     guard.hook_error =
-                        Some("Gagal memasang WH_KEYBOARD_LL hook Windows.".to_string());
+                        Some("Failed to install Windows keyboard hook.".to_string());
                     return;
                 }
                 guard.hook_active = true;
@@ -574,7 +574,327 @@ fn spawn_win32_hook_thread(shared: Arc<Mutex<SharedState>>) {
         .expect("failed to spawn Win32 low-level keyboard hook thread");
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+static LINUX_UINPUT_FD: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
+
+#[cfg(target_os = "linux")]
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct LinuxInputEvent {
+    tv_sec: libc::time_t,
+    tv_usec: libc::suseconds_t,
+    type_: u16,
+    code: u16,
+    value: i32,
+}
+
+#[cfg(target_os = "linux")]
+#[repr(C)]
+struct LinuxInputId {
+    bustype: u16,
+    vendor: u16,
+    product: u16,
+    version: u16,
+}
+
+#[cfg(target_os = "linux")]
+#[repr(C)]
+struct LinuxUinputSetup {
+    id: LinuxInputId,
+    name: [libc::c_char; 80],
+    ff_effects_max: u32,
+}
+
+#[cfg(target_os = "linux")]
+const LINUX_EV_SYN: u16 = 0x00;
+#[cfg(target_os = "linux")]
+const LINUX_EV_KEY: u16 = 0x01;
+#[cfg(target_os = "linux")]
+const LINUX_SYN_REPORT: u16 = 0;
+
+#[cfg(target_os = "linux")]
+const fn linux_ioc(dir: u32, ty: u8, nr: u8, size: u32) -> u32 {
+    (dir << 30) | (size << 16) | ((ty as u32) << 8) | (nr as u32)
+}
+
+#[cfg(target_os = "linux")]
+fn linux_write_event(fd: i32, type_: u16, code: u16, value: i32) {
+    if fd < 0 {
+        return;
+    }
+    let ev = LinuxInputEvent {
+        tv_sec: 0,
+        tv_usec: 0,
+        type_,
+        code,
+        value,
+    };
+    unsafe {
+        let _ = libc::write(
+            fd,
+            (&ev as *const LinuxInputEvent).cast(),
+            std::mem::size_of::<LinuxInputEvent>(),
+        );
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn linux_write_syn(fd: i32) {
+    linux_write_event(fd, LINUX_EV_SYN, LINUX_SYN_REPORT, 0);
+}
+
+#[cfg(target_os = "linux")]
+fn linux_is_keyboard_device(fd: i32) -> bool {
+    let mut name = [0u8; 128];
+    let gname = linux_ioc(2, b'E', 0x06, name.len() as u32);
+    unsafe {
+        let rc = libc::ioctl(fd, gname as _, name.as_mut_ptr());
+        if rc > 0 {
+            let s = String::from_utf8_lossy(&name[..rc as usize]);
+            if s.contains("rsnap virtual") {
+                return false;
+            }
+        }
+    }
+    // Check EV_KEY bitmap for KEY_A (30), KEY_D (32), and KEY_SPACE (57)
+    let mut bits = [0u8; 64];
+    let gbit = linux_ioc(2, b'E', 0x20 + 0x01, bits.len() as u32);
+    unsafe {
+        if libc::ioctl(fd, gbit as _, bits.as_mut_ptr()) < 0 {
+            return false;
+        }
+    }
+    let has = |code: usize| (bits[code / 8] & (1 << (code % 8))) != 0;
+    has(30) && has(32) && has(57)
+}
+
+#[cfg(target_os = "linux")]
+fn linux_create_uinput_keyboard() -> Result<i32, String> {
+    use std::ffi::CString;
+
+    let path = CString::new("/dev/uinput").unwrap();
+    let fd = unsafe { libc::open(path.as_ptr(), libc::O_WRONLY | libc::O_NONBLOCK) };
+    if fd < 0 {
+        return Err(
+            "Cannot open /dev/uinput. Add your user to the input group or run with sudo."
+                .to_string(),
+        );
+    }
+
+    let ui_set_evbit = linux_ioc(1, b'U', 100, 4);
+    let ui_set_keybit = linux_ioc(1, b'U', 101, 4);
+    let ui_dev_setup = linux_ioc(1, b'U', 3, std::mem::size_of::<LinuxUinputSetup>() as u32);
+    let ui_dev_create = linux_ioc(0, b'U', 1, 0);
+
+    unsafe {
+        libc::ioctl(fd, ui_set_evbit as _, LINUX_EV_KEY as libc::c_int);
+        libc::ioctl(fd, ui_set_evbit as _, LINUX_EV_SYN as libc::c_int);
+        for code in 1..256i32 {
+            libc::ioctl(fd, ui_set_keybit as _, code);
+        }
+        // Extra mouse buttons used by rsnap
+        for code in [274i32, 275, 276] {
+            libc::ioctl(fd, ui_set_keybit as _, code);
+        }
+
+        let mut setup = LinuxUinputSetup {
+            id: LinuxInputId {
+                bustype: 0x03, // BUS_USB
+                vendor: 0x1234,
+                product: 0x5678,
+                version: 1,
+            },
+            name: [0; 80],
+            ff_effects_max: 0,
+        };
+        let label = b"rsnap virtual keyboard";
+        for (i, &b) in label.iter().enumerate() {
+            setup.name[i] = b as libc::c_char;
+        }
+
+        if libc::ioctl(fd, ui_dev_setup as _, &setup) < 0 {
+            libc::close(fd);
+            return Err("Failed to configure /dev/uinput device.".to_string());
+        }
+        if libc::ioctl(fd, ui_dev_create as _) < 0 {
+            libc::close(fd);
+            return Err("Failed to create /dev/uinput virtual keyboard.".to_string());
+        }
+    }
+
+    Ok(fd)
+}
+
+#[cfg(target_os = "linux")]
+fn spawn_win32_hook_thread(shared: Arc<Mutex<SharedState>>) {
+    thread::Builder::new()
+        .name("rsnap-evdev-hook".to_string())
+        .spawn(move || {
+            use std::ffi::CString;
+            use std::fs;
+
+            let uinput_fd = match linux_create_uinput_keyboard() {
+                Ok(fd) => fd,
+                Err(msg) => {
+                    let mut guard = shared.lock();
+                    guard.hook_active = false;
+                    guard.hook_error = Some(msg);
+                    return;
+                }
+            };
+            LINUX_UINPUT_FD.store(uinput_fd, Ordering::SeqCst);
+
+            // Open and grab all physical keyboard event devices
+            let mut kb_fds: Vec<i32> = Vec::new();
+            let eviocgrab = linux_ioc(1, b'E', 0x90, 4);
+
+            if let Ok(entries) = fs::read_dir("/dev/input") {
+                for entry in entries.flatten() {
+                    let fname = entry.file_name();
+                    let s = fname.to_string_lossy();
+                    if !s.starts_with("event") {
+                        continue;
+                    }
+                    let full = format!("/dev/input/{}", s);
+                    if let Ok(cpath) = CString::new(full) {
+                        let fd = unsafe {
+                            libc::open(cpath.as_ptr(), libc::O_RDONLY | libc::O_NONBLOCK)
+                        };
+                        if fd < 0 {
+                            continue;
+                        }
+                        if linux_is_keyboard_device(fd) {
+                            let grabbed = unsafe { libc::ioctl(fd, eviocgrab as _, 1i32) };
+                            if grabbed == 0 {
+                                kb_fds.push(fd);
+                            } else {
+                                unsafe {
+                                    libc::close(fd);
+                                }
+                            }
+                        } else {
+                            unsafe {
+                                libc::close(fd);
+                            }
+                        }
+                    }
+                }
+            }
+
+            if kb_fds.is_empty() {
+                let ui_dev_destroy = linux_ioc(0, b'U', 2, 0);
+                unsafe {
+                    libc::ioctl(uinput_fd, ui_dev_destroy as _);
+                    libc::close(uinput_fd);
+                }
+                LINUX_UINPUT_FD.store(-1, Ordering::SeqCst);
+                let mut guard = shared.lock();
+                guard.hook_active = false;
+                guard.hook_error = Some(
+                    "No readable keyboard found in /dev/input. Add your user to the input group."
+                        .to_string(),
+                );
+                return;
+            }
+
+            {
+                let mut guard = shared.lock();
+                guard.hook_active = true;
+                guard.hook_error = None;
+            }
+
+            let mut poll_fds: Vec<libc::pollfd> = kb_fds
+                .iter()
+                .map(|&fd| libc::pollfd {
+                    fd,
+                    events: libc::POLLIN,
+                    revents: 0,
+                })
+                .collect();
+
+            let ev_size = std::mem::size_of::<LinuxInputEvent>();
+            let mut ev: LinuxInputEvent = unsafe { std::mem::zeroed() };
+
+            loop {
+                let ready =
+                    unsafe { libc::poll(poll_fds.as_mut_ptr(), poll_fds.len() as _, 250) };
+                if ready <= 0 {
+                    continue;
+                }
+                for pfd in &poll_fds {
+                    if (pfd.revents & libc::POLLIN) == 0 {
+                        continue;
+                    }
+                    loop {
+                        let n = unsafe {
+                            libc::read(pfd.fd, (&mut ev as *mut LinuxInputEvent).cast(), ev_size)
+                        };
+                        if n != ev_size as isize {
+                            break;
+                        }
+                        if ev.type_ != LINUX_EV_KEY {
+                            linux_write_event(uinput_fd, ev.type_, ev.code, ev.value);
+                            continue;
+                        }
+                        // Ignore repeat=2 on non-active keys; map down=1, up=0
+                        if ev.value == 2 {
+                            if let Some(key_id) = crate::linux_keys::linux_code_to_key_id(ev.code) {
+                                let pass = {
+                                    let guard = shared.lock();
+                                    guard.core.virtually_down[key_id as usize]
+                                        || !guard.core.master_enabled
+                                };
+                                if pass {
+                                    linux_write_event(uinput_fd, LINUX_EV_KEY, ev.code, 2);
+                                    linux_write_syn(uinput_fd);
+                                }
+                            } else {
+                                linux_write_event(uinput_fd, LINUX_EV_KEY, ev.code, 2);
+                                linux_write_syn(uinput_fd);
+                            }
+                            continue;
+                        }
+
+                        let is_down = ev.value == 1;
+                        let Some(key_id) = crate::linux_keys::linux_code_to_key_id(ev.code) else {
+                            linux_write_event(uinput_fd, LINUX_EV_KEY, ev.code, ev.value);
+                            linux_write_syn(uinput_fd);
+                            continue;
+                        };
+
+                        let (decision, ctx_to_wake) = {
+                            let mut guard = shared.lock();
+                            let (dec, toggled) =
+                                guard.core.handle_physical_event(key_id, is_down, None);
+                            if let Some(new_master) = toggled {
+                                guard.pending_hotkey_toggle = Some(new_master);
+                            }
+                            (dec, guard.egui_ctx.clone())
+                        };
+
+                        if let Some(ctx) = ctx_to_wake {
+                            ctx.request_repaint();
+                        }
+
+                        match decision {
+                            HookDecision::PassThrough => {
+                                linux_write_event(uinput_fd, LINUX_EV_KEY, ev.code, ev.value);
+                                linux_write_syn(uinput_fd);
+                            }
+                            HookDecision::Intercept(actions) => {
+                                if !actions.is_empty() {
+                                    dispatch_synthetic_actions(&actions);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        })
+        .expect("failed to spawn Linux evdev hook thread");
+}
+
+#[cfg(all(not(windows), not(target_os = "linux")))]
 fn spawn_win32_hook_thread(_shared: Arc<Mutex<SharedState>>) {}
 
 #[cfg(windows)]
@@ -805,7 +1125,21 @@ fn dispatch_synthetic_actions(actions: &[SyntheticKeyAction]) {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+fn dispatch_synthetic_actions(actions: &[SyntheticKeyAction]) {
+    let fd = LINUX_UINPUT_FD.load(Ordering::SeqCst);
+    if fd < 0 || actions.is_empty() {
+        return;
+    }
+    for act in actions {
+        if let Some(code) = crate::linux_keys::key_id_to_linux_code(act.key) {
+            linux_write_event(fd, LINUX_EV_KEY, code, if act.down { 1 } else { 0 });
+        }
+    }
+    linux_write_syn(fd);
+}
+
+#[cfg(all(not(windows), not(target_os = "linux")))]
 fn dispatch_synthetic_actions(_actions: &[SyntheticKeyAction]) {}
 
 #[cfg(test)]

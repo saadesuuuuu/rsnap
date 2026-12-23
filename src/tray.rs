@@ -1,6 +1,5 @@
 use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::{Arc, OnceLock};
-use std::thread;
 
 use eframe::egui;
 use parking_lot::Mutex;
@@ -16,16 +15,21 @@ struct TrayShared {
     events: Vec<TrayEvent>,
     egui_ctx: Option<egui::Context>,
     master_enabled: bool,
+    #[cfg(windows)]
     shown_first_balloon: bool,
+    #[cfg(windows)]
     tray_msg_hwnd: isize,
+    #[cfg(target_os = "linux")]
+    linux_handle: Option<ksni::blocking::Handle<LinuxTray>>,
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 static MAIN_HWND: AtomicIsize = AtomicIsize::new(0);
 static QUIT_REQUESTED: AtomicBool = AtomicBool::new(false);
 static GLOBAL_TRAY: OnceLock<Arc<Mutex<TrayShared>>> = OnceLock::new();
 
 #[cfg(windows)]
-const WM_TRAY_CALLBACK: u32 = 0x8000 + 0x52; // WM_APP + 0x52
+const WM_TRAY_CALLBACK: u32 = 0x8000 + 0x52;
 #[cfg(windows)]
 const WM_TRAY_SHOW_BALLOON: u32 = 0x8000 + 0x53;
 #[cfg(windows)]
@@ -44,6 +48,8 @@ impl TrayHandle {
     pub fn start(main_hwnd: Option<isize>, egui_ctx: egui::Context, master_enabled: bool) -> Self {
         if let Some(h) = main_hwnd {
             MAIN_HWND.store(h, Ordering::SeqCst);
+            #[cfg(windows)]
+            apply_win32_window_icons(h);
         }
 
         let shared = GLOBAL_TRAY
@@ -52,10 +58,14 @@ impl TrayHandle {
                     events: Vec::new(),
                     egui_ctx: Some(egui_ctx.clone()),
                     master_enabled,
+                    #[cfg(windows)]
                     shown_first_balloon: false,
+                    #[cfg(windows)]
                     tray_msg_hwnd: 0,
+                    #[cfg(target_os = "linux")]
+                    linux_handle: None,
                 }));
-                spawn_tray_thread(Arc::clone(&st));
+                spawn_platform_tray(Arc::clone(&st));
                 st
             })
             .clone();
@@ -81,6 +91,7 @@ impl TrayHandle {
     }
 
     pub fn sync_master_state(&self, master_enabled: bool) {
+        #[cfg(windows)]
         let msg_hwnd = {
             let mut g = self.shared.lock();
             if g.master_enabled == master_enabled {
@@ -100,27 +111,55 @@ impl TrayHandle {
                 );
             }
         }
+
+        #[cfg(target_os = "linux")]
+        {
+            let handle = {
+                let mut g = self.shared.lock();
+                if g.master_enabled == master_enabled {
+                    return;
+                }
+                g.master_enabled = master_enabled;
+                g.linux_handle.clone()
+            };
+            if let Some(h) = handle {
+                h.update(move |t| {
+                    t.master_enabled = master_enabled;
+                });
+            }
+        }
+
+        #[cfg(all(not(windows), not(target_os = "linux")))]
+        {
+            self.shared.lock().master_enabled = master_enabled;
+        }
     }
 
-    /// Hide the main application window to the Windows System Tray.
-    pub fn hide_to_tray(&self) {
-        hide_native_window();
-        let (should_balloon, msg_hwnd) = {
-            let mut g = self.shared.lock();
-            let first = !g.shown_first_balloon;
-            g.shown_first_balloon = true;
-            (first, g.tray_msg_hwnd)
-        };
+    pub fn hide_to_tray(&self, ctx: &egui::Context) {
         #[cfg(windows)]
-        if should_balloon && msg_hwnd != 0 {
-            unsafe {
-                windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW(
-                    msg_hwnd as _,
-                    WM_TRAY_SHOW_BALLOON,
-                    0,
-                    0,
-                );
+        {
+            let _ = ctx;
+            hide_native_window();
+            let (should_balloon, msg_hwnd) = {
+                let mut g = self.shared.lock();
+                let first = !g.shown_first_balloon;
+                g.shown_first_balloon = true;
+                (first, g.tray_msg_hwnd)
+            };
+            if should_balloon && msg_hwnd != 0 {
+                unsafe {
+                    windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW(
+                        msg_hwnd as _,
+                        WM_TRAY_SHOW_BALLOON,
+                        0,
+                        0,
+                    );
+                }
             }
+        }
+        #[cfg(not(windows))]
+        {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
         }
     }
 
@@ -138,16 +177,25 @@ impl TrayHandle {
     }
 
     pub fn remove_tray_icon(&self) {
-        let msg_hwnd = self.shared.lock().tray_msg_hwnd;
         #[cfg(windows)]
-        if msg_hwnd != 0 {
-            unsafe {
-                windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW(
-                    msg_hwnd as _,
-                    WM_TRAY_REMOVE,
-                    0,
-                    0,
-                );
+        {
+            let msg_hwnd = self.shared.lock().tray_msg_hwnd;
+            if msg_hwnd != 0 {
+                unsafe {
+                    windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW(
+                        msg_hwnd as _,
+                        WM_TRAY_REMOVE,
+                        0,
+                        0,
+                    );
+                }
+            }
+        }
+        #[cfg(target_os = "linux")]
+        {
+            let handle = self.shared.lock().linux_handle.take();
+            if let Some(h) = handle {
+                let _ = h.shutdown();
             }
         }
     }
@@ -155,11 +203,7 @@ impl TrayHandle {
 
 #[cfg(windows)]
 fn resolve_main_hwnd() -> isize {
-    let cached = MAIN_HWND.load(Ordering::SeqCst);
-    if cached != 0 {
-        return cached;
-    }
-    0
+    MAIN_HWND.load(Ordering::SeqCst)
 }
 
 #[cfg(windows)]
@@ -172,9 +216,6 @@ fn hide_native_window() {
         }
     }
 }
-
-#[cfg(not(windows))]
-fn hide_native_window() {}
 
 #[cfg(windows)]
 fn restore_native_window() {
@@ -197,6 +238,26 @@ fn restore_native_window() {
 fn restore_native_window() {}
 
 #[cfg(windows)]
+fn apply_win32_window_icons(hwnd: isize) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SendMessageW, ICON_BIG, ICON_SMALL, WM_SETICON,
+    };
+    if hwnd == 0 {
+        return;
+    }
+    unsafe {
+        let big = create_hicon_sized(64);
+        let small = create_hicon_sized(32);
+        if !big.is_null() {
+            SendMessageW(hwnd as _, WM_SETICON, ICON_BIG as usize, big as isize);
+        }
+        if !small.is_null() {
+            SendMessageW(hwnd as _, WM_SETICON, ICON_SMALL as usize, small as isize);
+        }
+    }
+}
+
+#[cfg(windows)]
 fn write_wide_fixed<const N: usize>(dst: &mut [u16; N], text: &str) {
     dst.fill(0);
     for (i, ch) in text.encode_utf16().take(N.saturating_sub(1)).enumerate() {
@@ -205,14 +266,12 @@ fn write_wide_fixed<const N: usize>(dst: &mut [u16; N], text: &str) {
 }
 
 #[cfg(windows)]
-unsafe fn create_tray_hicon() -> windows_sys::Win32::UI::WindowsAndMessaging::HICON {
+unsafe fn create_hicon_sized(size: usize) -> windows_sys::Win32::UI::WindowsAndMessaging::HICON {
     use windows_sys::Win32::Graphics::Gdi::{CreateBitmap, DeleteObject};
     use windows_sys::Win32::UI::WindowsAndMessaging::{CreateIconIndirect, ICONINFO};
 
-    let size = 32usize;
     let rgba = crate::logo::rasterize_logo_rgba(size, 0.0);
 
-    // Convert straight RGBA to premultiplied BGRA for 32-bit alpha HICON on Windows
     let mut bgra = vec![0u8; size * size * 4];
     for i in 0..(size * size) {
         let r = rgba[i * 4] as u32;
@@ -259,8 +318,8 @@ unsafe fn create_tray_hicon() -> windows_sys::Win32::UI::WindowsAndMessaging::HI
 }
 
 #[cfg(windows)]
-fn spawn_tray_thread(shared: Arc<Mutex<TrayShared>>) {
-    thread::Builder::new()
+fn spawn_platform_tray(shared: Arc<Mutex<TrayShared>>) {
+    std::thread::Builder::new()
         .name("rsnap-system-tray".to_string())
         .spawn(move || unsafe {
             use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -314,7 +373,7 @@ fn spawn_tray_thread(shared: Arc<Mutex<TrayShared>>) {
                 g.master_enabled
             };
 
-            let hicon = create_tray_hicon();
+            let hicon = create_hicon_sized(32);
             let mut nid = NOTIFYICONDATAW {
                 cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
                 hWnd: hwnd,
@@ -324,11 +383,7 @@ fn spawn_tray_thread(shared: Arc<Mutex<TrayShared>>) {
                 hIcon: hicon,
                 ..Default::default()
             };
-            let tip = if master_on {
-                "rsnap — SOCD Aktif (ON)"
-            } else {
-                "rsnap — SOCD Nonaktif (OFF)"
-            };
+            let tip = if master_on { "rsnap on" } else { "rsnap off" };
             write_wide_fixed(&mut nid.szTip, tip);
             let _ = Shell_NotifyIconW(NIM_ADD, &nid);
 
@@ -346,8 +401,140 @@ fn spawn_tray_thread(shared: Arc<Mutex<TrayShared>>) {
         .expect("failed to spawn system tray thread");
 }
 
-#[cfg(not(windows))]
-fn spawn_tray_thread(_shared: Arc<Mutex<TrayShared>>) {}
+#[cfg(target_os = "linux")]
+struct LinuxTray {
+    shared: Arc<Mutex<TrayShared>>,
+    master_enabled: bool,
+    icon_argb: Vec<u8>,
+}
+
+#[cfg(target_os = "linux")]
+impl ksni::Tray for LinuxTray {
+    fn id(&self) -> String {
+        "rsnap".to_string()
+    }
+
+    fn title(&self) -> String {
+        "rsnap".to_string()
+    }
+
+    fn icon_pixmap(&self) -> Vec<ksni::Icon> {
+        vec![ksni::Icon {
+            width: 32,
+            height: 32,
+            data: self.icon_argb.clone(),
+        }]
+    }
+
+    fn tool_tip(&self) -> ksni::ToolTip {
+        let title = if self.master_enabled {
+            "rsnap on".to_string()
+        } else {
+            "rsnap off".to_string()
+        };
+        ksni::ToolTip {
+            title,
+            description: String::new(),
+            icon_name: String::new(),
+            icon_pixmap: Vec::new(),
+        }
+    }
+
+    fn activate(&mut self, _x: i32, _y: i32) {
+        let ctx = {
+            let mut g = self.shared.lock();
+            g.events.push(TrayEvent::RestoreWindow);
+            g.egui_ctx.clone()
+        };
+        if let Some(c) = ctx {
+            c.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+            c.send_viewport_cmd(egui::ViewportCommand::Focus);
+            c.request_repaint();
+        }
+    }
+
+    fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
+        use ksni::menu::*;
+        let toggle_label = if self.master_enabled {
+            "Turn SOCD off"
+        } else {
+            "Turn SOCD on"
+        };
+        vec![
+            StandardItem {
+                label: "Open rsnap".into(),
+                activate: Box::new(|this: &mut Self| {
+                    this.activate(0, 0);
+                }),
+                ..Default::default()
+            }
+            .into(),
+            CheckmarkItem {
+                label: toggle_label.into(),
+                checked: self.master_enabled,
+                activate: Box::new(|this: &mut Self| {
+                    let ctx = {
+                        let mut g = this.shared.lock();
+                        g.events.push(TrayEvent::ToggleMaster);
+                        g.egui_ctx.clone()
+                    };
+                    if let Some(c) = ctx {
+                        c.request_repaint();
+                    }
+                }),
+                ..Default::default()
+            }
+            .into(),
+            MenuItem::Separator,
+            StandardItem {
+                label: "Quit".into(),
+                activate: Box::new(|this: &mut Self| {
+                    QUIT_REQUESTED.store(true, Ordering::SeqCst);
+                    let ctx = {
+                        let mut g = this.shared.lock();
+                        g.events.push(TrayEvent::QuitApp);
+                        g.egui_ctx.clone()
+                    };
+                    if let Some(c) = ctx {
+                        c.send_viewport_cmd(egui::ViewportCommand::Close);
+                        c.request_repaint();
+                    }
+                }),
+                ..Default::default()
+            }
+            .into(),
+        ]
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn spawn_platform_tray(shared: Arc<Mutex<TrayShared>>) {
+    use ksni::blocking::TrayMethods;
+
+    let size = 32usize;
+    let rgba = crate::logo::rasterize_logo_rgba(size, 0.0);
+    // Convert straight RGBA -> network-order ARGB32
+    let mut argb = Vec::with_capacity(size * size * 4);
+    for px in rgba.chunks_exact(4) {
+        argb.push(px[3]); // A
+        argb.push(px[0]); // R
+        argb.push(px[1]); // G
+        argb.push(px[2]); // B
+    }
+
+    let master_enabled = shared.lock().master_enabled;
+    let tray = LinuxTray {
+        shared: Arc::clone(&shared),
+        master_enabled,
+        icon_argb: argb,
+    };
+    if let Ok(handle) = tray.spawn() {
+        shared.lock().linux_handle = Some(handle);
+    }
+}
+
+#[cfg(all(not(windows), not(target_os = "linux")))]
+fn spawn_platform_tray(_shared: Arc<Mutex<TrayShared>>) {}
 
 #[cfg(windows)]
 unsafe extern "system" fn tray_wnd_proc(
@@ -363,7 +550,7 @@ unsafe extern "system" fn tray_wnd_proc(
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         AppendMenuW, CreatePopupMenu, DefWindowProcW, DestroyMenu, GetCursorPos, PostMessageW,
         PostQuitMessage, SetForegroundWindow, TrackPopupMenu, MF_CHECKED, MF_SEPARATOR, MF_STRING,
-         MF_UNCHECKED, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_CLOSE,
+        MF_UNCHECKED, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_CLOSE,
         WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP,
     };
 
@@ -377,10 +564,10 @@ unsafe extern "system" fn tray_wnd_proc(
                 dwInfoFlags: NIIF_INFO,
                 ..Default::default()
             };
-            write_wide_fixed(&mut nid.szInfoTitle, "rsnap tetap berjalan di Tray");
+            write_wide_fixed(&mut nid.szInfoTitle, "rsnap is still running");
             write_wide_fixed(
                 &mut nid.szInfo,
-                "Hook SOCD tetap aktif di latar belakang. Klik ikon rsnap untuk membuka kembali.",
+                "Click the tray icon to open rsnap again.",
             );
             let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
             return 0;
@@ -395,11 +582,7 @@ unsafe extern "system" fn tray_wnd_proc(
                     uFlags: NIF_TIP,
                     ..Default::default()
                 };
-                let tip = if master_on {
-                    "rsnap — SOCD Aktif (ON)"
-                } else {
-                    "rsnap — SOCD Nonaktif (OFF)"
-                };
+                let tip = if master_on { "rsnap on" } else { "rsnap off" };
                 write_wide_fixed(&mut nid.szTip, tip);
                 let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
             }
@@ -441,13 +624,13 @@ unsafe extern "system" fn tray_wnd_proc(
 
                 let hmenu = CreatePopupMenu();
                 if !hmenu.is_null() {
-                    let open_txt: Vec<u16> = "Buka rsnap\0".encode_utf16().collect();
+                    let open_txt: Vec<u16> = "Open rsnap\0".encode_utf16().collect();
                     let toggle_txt: Vec<u16> = if master_on {
-                        "SOCD Aktif (Klik untuk OFF)\0".encode_utf16().collect()
+                        "SOCD on\0".encode_utf16().collect()
                     } else {
-                        "SOCD Nonaktif (Klik untuk ON)\0".encode_utf16().collect()
+                        "SOCD off\0".encode_utf16().collect()
                     };
-                    let quit_txt: Vec<u16> = "Keluar Sepenuhnya (Quit)\0".encode_utf16().collect();
+                    let quit_txt: Vec<u16> = "Quit\0".encode_utf16().collect();
 
                     let _ = AppendMenuW(hmenu, MF_STRING, 1001, open_txt.as_ptr());
                     let chk = if master_on { MF_CHECKED } else { MF_UNCHECKED };

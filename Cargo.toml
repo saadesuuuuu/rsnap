@@ -1,6 +1,6 @@
 [package]
 name = "rsnap"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 authors = ["saa <137909298+saadesuuuuu@users.noreply.github.com>"]
 license = "MIT"
@@ -11,14 +11,21 @@ keywords = ["socd", "snap-tap", "keyboard", "gaming", "rust"]
 categories = ["gui", "os::windows-apis", "games"]
 
 [dependencies]
-eframe = { version = "0.31.1", default-features = false, features = ["default_fonts", "glow"] }
+eframe = { version = "0.31.1", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
 egui = { version = "0.31.1", default-features = false, features = ["default_fonts"] }
 kurbo = "0.13.2"
 parking_lot = "0.12"
 raw-window-handle = "0.6"
-rfd = { version = "0.15", default-features = false }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+
+[target.'cfg(windows)'.dependencies]
+rfd = { version = "0.15", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
+libc = "0.2"
+ksni = { version = "0.3", default-features = false, features = ["blocking", "async-io"] }
 
 [target.'cfg(windows)'.dependencies.windows-sys]
 version = "0.101.0"

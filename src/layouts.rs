@@ -34,27 +34,27 @@ impl KeyboardLayoutKind {
 
     pub fn short_name(self) -> &'static str {
         match self {
-            KeyboardLayoutKind::Ansi60 => "60% Mini",
-            KeyboardLayoutKind::Ansi65 => "65% Arrows",
-            KeyboardLayoutKind::Ansi75 => "75% Compact",
-            KeyboardLayoutKind::TklAnsi => "80% TKL (ANSI)",
-            KeyboardLayoutKind::TklIso => "80% TKL (ISO)",
-            KeyboardLayoutKind::Compact96 => "96% Compact",
-            KeyboardLayoutKind::FullAnsi100 => "100% Full Size",
-            KeyboardLayoutKind::ExtendedPro => "Extended Pro (F13-F24+)",
+            KeyboardLayoutKind::Ansi60 => "60%",
+            KeyboardLayoutKind::Ansi65 => "65%",
+            KeyboardLayoutKind::Ansi75 => "75%",
+            KeyboardLayoutKind::TklAnsi => "TKL ANSI",
+            KeyboardLayoutKind::TklIso => "TKL ISO",
+            KeyboardLayoutKind::Compact96 => "96%",
+            KeyboardLayoutKind::FullAnsi100 => "100%",
+            KeyboardLayoutKind::ExtendedPro => "Extended",
         }
     }
 
     pub fn description(self) -> &'static str {
         match self {
-            KeyboardLayoutKind::Ansi60 => "61 tombol kompak favorit FPS kompetitif (tanpa F-row & panah)",
-            KeyboardLayoutKind::Ansi65 => "68 tombol kompak dengan tombol panah & kolom navigasi",
-            KeyboardLayoutKind::Ansi75 => "84 tombol dengan F1-F12 rapat, panah, dan kolom navigasi",
-            KeyboardLayoutKind::TklAnsi => "87 tombol Tenkeyless standar esports (tanpa Numpad)",
-            KeyboardLayoutKind::TklIso => "88 tombol Tenkeyless ISO Eropa (Enter tinggi + tombol ISO <>)",
-            KeyboardLayoutKind::Compact96 => "100 tombol Full-Size rapat dengan Numpad terintegrasi",
-            KeyboardLayoutKind::FullAnsi100 => "104 tombol Full-Size lengkap dengan Numpad standar",
-            KeyboardLayoutKind::ExtendedPro => "128 tombol lengkap + F13-F24, Media, ISO <>, & Tombol Ekstra",
+            KeyboardLayoutKind::Ansi60 => "61 keys compact layout without function row or arrows",
+            KeyboardLayoutKind::Ansi65 => "68 keys compact layout with arrow keys and navigation column",
+            KeyboardLayoutKind::Ansi75 => "84 keys with compact function row and arrows",
+            KeyboardLayoutKind::TklAnsi => "87 keys standard tenkeyless ANSI layout",
+            KeyboardLayoutKind::TklIso => "88 keys European ISO layout with tall Enter key",
+            KeyboardLayoutKind::Compact96 => "100 keys compact full size layout with numpad",
+            KeyboardLayoutKind::FullAnsi100 => "104 keys standard full size layout with numpad",
+            KeyboardLayoutKind::ExtendedPro => "128 keys including F13 to F24, media, ISO, and mouse buttons",
         }
     }
 }
